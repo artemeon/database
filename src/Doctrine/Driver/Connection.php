@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Artemeon\Database\Doctrine\Driver;
 
 use Artemeon\Database\Connection as ArtemeonConnection;
+use Artemeon\Database\Exception\ConnectionException;
 use Doctrine\DBAL\Driver\Connection as DriverConnection;
 use Doctrine\DBAL\Driver\Exception\NoIdentityValue;
 use Doctrine\DBAL\Driver\Result as DriverResult;
@@ -24,16 +25,21 @@ use Doctrine\DBAL\Driver\Statement as DriverStatement;
  *
  * Platform selection happens in the driver classes of this namespace; this class only
  * wires DBAL's per-query primitives to the matching Artemeon Connection calls.
- * The server-version string is supplied by the Driver and used by DBAL solely
+ * The server version is read from the database on first use and only serves DBAL
  * to pick a platform variant (MySQL 8.4 vs 8.0, MariaDB 11.7 vs 10.6, etc.).
  *
  * @internal Only reachable through {@see ArtemeonConnection::createQueryBuilder()}.
  */
 final class Connection implements DriverConnection
 {
+    private ?string $serverVersion = null;
+
+    /**
+     * @param string $serverVersionQuery SQL returning the server version as a single value
+     */
     public function __construct(
         private readonly ArtemeonConnection $connection,
-        private readonly string $serverVersion,
+        private readonly string $serverVersionQuery,
     ) {
     }
 
@@ -82,8 +88,20 @@ final class Connection implements DriverConnection
         return $this->connection;
     }
 
+    /**
+     * @throws ConnectionException if the database does not report a version
+     */
     public function getServerVersion(): string
     {
+        if ($this->serverVersion === null) {
+            $version = $this->connection->fetchOne($this->serverVersionQuery);
+            if (!is_string($version) || $version === '') {
+                throw new ConnectionException('Could not determine the database server version via: ' . $this->serverVersionQuery);
+            }
+
+            $this->serverVersion = $version;
+        }
+
         return $this->serverVersion;
     }
 }

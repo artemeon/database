@@ -14,13 +14,12 @@ declare(strict_types=1);
 namespace Artemeon\Database\Doctrine\Driver;
 
 use Artemeon\Database\Connection as ArtemeonConnection;
-use Artemeon\Database\Doctrine\Driver\Connection as DriverConnectionAdapter;
 use Doctrine\DBAL\Driver\AbstractMySQLDriver;
-use Doctrine\DBAL\Driver\Connection as DriverConnection;
+use Override;
 use SensitiveParameter;
 
 /**
- * DBAL driver façade for an Artemeon Mysqli driver.
+ * DBAL driver for an Artemeon connection using the mysqli driver.
  *
  * @internal Only reachable through {@see ArtemeonConnection::createQueryBuilder()}.
  */
@@ -30,10 +29,12 @@ final class MysqliDriver extends AbstractMySQLDriver
     {
     }
 
-    public function connect(#[SensitiveParameter] array $params): DriverConnection
+    /**
+     * The Artemeon connection is already configured, so DBAL's connection parameters are ignored.
+     */
+    #[Override]
+    public function connect(#[SensitiveParameter] array $params): Connection
     {
-        $version = $this->connection->fetchOne('SELECT VERSION()');
-
-        return new DriverConnectionAdapter($this->connection, is_string($version) ? $version : '8.0.0');
+        return new Connection($this->connection, 'SELECT VERSION()');
     }
 }

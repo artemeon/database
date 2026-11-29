@@ -14,13 +14,12 @@ declare(strict_types=1);
 namespace Artemeon\Database\Doctrine\Driver;
 
 use Artemeon\Database\Connection as ArtemeonConnection;
-use Artemeon\Database\Doctrine\Driver\Connection as DriverConnectionAdapter;
 use Doctrine\DBAL\Driver\AbstractSQLiteDriver;
-use Doctrine\DBAL\Driver\Connection as DriverConnection;
+use Override;
 use SensitiveParameter;
 
 /**
- * DBAL driver façade for an Artemeon Sqlite3 driver.
+ * DBAL driver for an Artemeon connection using the sqlite3 driver.
  *
  * @internal Only reachable through {@see ArtemeonConnection::createQueryBuilder()}.
  */
@@ -30,8 +29,12 @@ final class Sqlite3Driver extends AbstractSQLiteDriver
     {
     }
 
-    public function connect(#[SensitiveParameter] array $params): DriverConnection
+    /**
+     * The Artemeon connection is already configured, so DBAL's connection parameters are ignored.
+     */
+    #[Override]
+    public function connect(#[SensitiveParameter] array $params): Connection
     {
-        return new DriverConnectionAdapter($this->connection, '3.0.0');
+        return new Connection($this->connection, 'SELECT sqlite_version()');
     }
 }

@@ -14,13 +14,12 @@ declare(strict_types=1);
 namespace Artemeon\Database\Doctrine\Driver;
 
 use Artemeon\Database\Connection as ArtemeonConnection;
-use Artemeon\Database\Doctrine\Driver\Connection as DriverConnectionAdapter;
 use Doctrine\DBAL\Driver\AbstractPostgreSQLDriver;
-use Doctrine\DBAL\Driver\Connection as DriverConnection;
+use Override;
 use SensitiveParameter;
 
 /**
- * DBAL driver façade for an Artemeon Postgres driver.
+ * DBAL driver for an Artemeon connection using the postgres driver.
  *
  * @internal Only reachable through {@see ArtemeonConnection::createQueryBuilder()}.
  */
@@ -30,8 +29,12 @@ final class PostgresDriver extends AbstractPostgreSQLDriver
     {
     }
 
-    public function connect(#[SensitiveParameter] array $params): DriverConnection
+    /**
+     * The Artemeon connection is already configured, so DBAL's connection parameters are ignored.
+     */
+    #[Override]
+    public function connect(#[SensitiveParameter] array $params): Connection
     {
-        return new DriverConnectionAdapter($this->connection, '16.0');
+        return new Connection($this->connection, 'SHOW server_version');
     }
 }
