@@ -76,20 +76,23 @@ final class Statement implements DriverStatement
             return new Result($rows, count($rows));
         }
 
-        return new Result([], $this->connection->executeStatement($this->sql, $params));
+        // Not executeStatement(): it HTML-encodes parameters (dbsafeString), the read path does not.
+        $this->connection->_pQuery($this->sql, $params, array_fill(0, count($params), false));
+
+        return new Result([], $this->connection->getAffectedRowsCount());
     }
 
     /**
      * Heuristic to decide whether a SQL string returns a result set.
      *
      * This exists because Artemeon splits execution into two separate methods — fetchAllAssociative()
-     * for queries and executeStatement() for statements — so the driver adapter must route before DBAL decides
+     * for queries and _pQuery() for statements — so the driver adapter must route before DBAL decides
      * which result interface to use. A real PDO-backed driver never needs this because PDO's execute()
      * returns a unified handle that supports both fetch() and rowCount() regardless of SQL type.
      *
      * Known limitation: writable CTEs (WITH … INSERT/UPDATE/DELETE) start with WITH and are therefore
      * misclassified as queries, causing them to be routed through fetchAllAssociative() instead of
-     * executeStatement(). The proper fix is to add a unified execute-and-return-result method to the Artemeon
+     * _pQuery(). The proper fix is to add a unified execute-and-return-result method to the Artemeon
      * Connection that returns both rows and an affected-row count in one call, eliminating the need
      * for this heuristic entirely.
      */

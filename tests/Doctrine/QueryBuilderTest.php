@@ -189,4 +189,24 @@ final class QueryBuilderTest extends ConnectionTestCase
 
         $connection->createQueryBuilder();
     }
+
+    public function testWritesStoreSpecialCharactersUnencoded(): void
+    {
+        $value = 'Tom & Jerry <b> "quoted"';
+        $this->getConnection()->createQueryBuilder()
+            ->update(self::TEST_TABLE_NAME)
+            ->set('temp_char100', ':value')
+            ->where('temp_char10 = :key')
+            ->setParameter('value', $value)
+            ->setParameter('key', 'char10-8')
+            ->executeStatement();
+
+        $this->assertSame($value, $this->getConnection()->createQueryBuilder()
+            ->select('temp_char100')
+            ->from(self::TEST_TABLE_NAME)
+            ->where('temp_char100 = :value')
+            ->setParameter('value', $value)
+            ->executeQuery()
+            ->fetchOne());
+    }
 }

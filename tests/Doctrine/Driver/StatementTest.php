@@ -55,10 +55,11 @@ final class StatementTest extends TestCase
         $this->assertSame(2, $result->rowCount());
     }
 
-    public function testRoutesStatementsToExecuteStatement(): void
+    public function testRoutesStatementsToPQueryWithoutEscaping(): void
     {
         $connection = Mockery::mock(ArtemeonConnection::class);
-        $connection->expects('executeStatement')->with('DELETE FROM t WHERE b = ?', ['x'])->andReturn(3);
+        $connection->expects('_pQuery')->with('DELETE FROM t WHERE b = ?', ['x'], [false])->andReturn(true);
+        $connection->expects('getAffectedRowsCount')->andReturn(3);
 
         $statement = new Statement($connection, 'DELETE FROM t WHERE b = ?');
         $statement->bindValue(1, 'x', ParameterType::STRING);
