@@ -220,6 +220,17 @@ final class QueryBuilderTest extends ConnectionTestCase
         $this->assertSame(['char10-1'], $values);
     }
 
+    public function testExposesColumnNames(): void
+    {
+        $result = $this->getConnection()->createQueryBuilder()
+            ->select('temp_char10', 'temp_int AS alias_int')
+            ->from(self::TEST_TABLE_NAME)
+            ->executeQuery();
+
+        $this->assertSame('temp_char10', $result->getColumnName(0));
+        $this->assertSame('alias_int', $result->getColumnName(1));
+    }
+
     public function testDetectsThePlatformFromTheRealServerVersion(): void
     {
         $connection = $this->getConnection();

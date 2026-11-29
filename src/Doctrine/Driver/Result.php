@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace Artemeon\Database\Doctrine\Driver;
 
 use Doctrine\DBAL\Driver\Result as DriverResult;
+use Doctrine\DBAL\Exception\InvalidColumnIndex;
 
 /**
  * Buffered DBAL driver result backed by a pre-fetched row array.
@@ -110,6 +111,21 @@ final class Result implements DriverResult
         $first = $this->rows[0] ?? null;
 
         return $first === null ? 0 : count($first);
+    }
+
+    /**
+     * Column names are taken from the first row, so an empty result has none.
+     *
+     * @throws InvalidColumnIndex
+     */
+    public function getColumnName(int $index): string
+    {
+        $name = array_keys($this->rows[0] ?? [])[$index] ?? null;
+        if (!is_string($name)) {
+            throw InvalidColumnIndex::new($index);
+        }
+
+        return $name;
     }
 
     public function free(): void
