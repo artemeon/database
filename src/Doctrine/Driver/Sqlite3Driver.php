@@ -35,6 +35,6 @@ final class Sqlite3Driver extends AbstractSQLiteDriver
     #[Override]
     public function connect(#[SensitiveParameter] array $params): Connection
     {
-        return new Connection($this->connection, 'SELECT sqlite_version()');
+        return new Connection($this->connection, serverVersionQuery: 'SELECT sqlite_version()');
     }
 }

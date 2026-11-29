@@ -81,4 +81,12 @@ class QueryBuilderTest extends ConnectionTestCase
         );
         $this->assertSame('updated-via-qb', $check);
     }
+
+    public function testLiteralRoundTripsQuotesAndBackslashes(): void
+    {
+        $value = "back\\slash 'quoted'";
+        $qb = $this->getConnection()->createQueryBuilder();
+
+        $this->assertSame($value, $this->getConnection()->fetchOne('SELECT ' . $qb->expr()->literal($value)));
+    }
 }

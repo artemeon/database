@@ -36,10 +36,12 @@ final class Connection implements DriverConnection
 
     /**
      * @param string $serverVersionQuery SQL returning the server version as a single value
+     * @param bool $escapeBackslashes whether the database treats a backslash in string literals as escape character (MySQL)
      */
     public function __construct(
         private readonly ArtemeonConnection $connection,
         private readonly string $serverVersionQuery,
+        private readonly bool $escapeBackslashes = false,
     ) {
     }
 
@@ -55,7 +57,11 @@ final class Connection implements DriverConnection
 
     public function quote(string $value): string
     {
-        return "'" . str_replace(['\\', "'"], ['\\\\', "''"], $value) . "'";
+        if ($this->escapeBackslashes) {
+            $value = str_replace('\\', '\\\\', $value);
+        }
+
+        return "'" . str_replace("'", "''", $value) . "'";
     }
 
     public function exec(string $sql): int

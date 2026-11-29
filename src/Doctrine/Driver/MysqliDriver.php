@@ -35,6 +35,6 @@ final class MysqliDriver extends AbstractMySQLDriver
     #[Override]
     public function connect(#[SensitiveParameter] array $params): Connection
     {
-        return new Connection($this->connection, 'SELECT VERSION()');
+        return new Connection($this->connection, serverVersionQuery: 'SELECT VERSION()', escapeBackslashes: true);
     }
 }
