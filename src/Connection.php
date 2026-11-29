@@ -13,9 +13,9 @@ declare(strict_types=1);
 
 namespace Artemeon\Database;
 
-use Artemeon\Database\Doctrine\Driver\MysqlDriver as DoctrineMysqlDriver;
+use Artemeon\Database\Doctrine\Driver\MysqliDriver as DoctrineMysqliDriver;
 use Artemeon\Database\Doctrine\Driver\PostgresDriver as DoctrinePostgresDriver;
-use Artemeon\Database\Doctrine\Driver\SqliteDriver as DoctrineSqliteDriver;
+use Artemeon\Database\Doctrine\Driver\Sqlite3Driver as DoctrineSqlite3Driver;
 use Artemeon\Database\Exception\AddColumnException;
 use Artemeon\Database\Exception\ChangeColumnException;
 use Artemeon\Database\Exception\CommitException;
@@ -362,9 +362,9 @@ class Connection implements ConnectionInterface
     {
         if ($this->dbalConnection === null) {
             $driver = match ($this->connectionParams->getDriver()) {
-                'mysqli' => new DoctrineMysqlDriver($this),
+                'mysqli' => new DoctrineMysqliDriver($this),
                 'postgres' => new DoctrinePostgresDriver($this),
-                default => new DoctrineSqliteDriver($this),
+                default => new DoctrineSqlite3Driver($this),
             };
 
             $this->dbalConnection = new DbalConnection([], $driver, new DbalConfiguration());

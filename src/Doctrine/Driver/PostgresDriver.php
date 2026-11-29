@@ -14,13 +14,15 @@ declare(strict_types=1);
 namespace Artemeon\Database\Doctrine\Driver;
 
 use Artemeon\Database\Connection as ArtemeonConnection;
-use Artemeon\Database\Doctrine\Connection as DriverConnectionAdapter;
+use Artemeon\Database\Doctrine\Driver\Connection as DriverConnectionAdapter;
 use Doctrine\DBAL\Driver\AbstractPostgreSQLDriver;
 use Doctrine\DBAL\Driver\Connection as DriverConnection;
 use SensitiveParameter;
 
 /**
  * DBAL driver façade for an Artemeon Postgres driver.
+ *
+ * @internal Only reachable through {@see ArtemeonConnection::createQueryBuilder()}.
  */
 final class PostgresDriver extends AbstractPostgreSQLDriver
 {

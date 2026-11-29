@@ -11,7 +11,7 @@
 
 declare(strict_types=1);
 
-namespace Artemeon\Database\Doctrine;
+namespace Artemeon\Database\Doctrine\Driver;
 
 use Doctrine\DBAL\Driver\Result as DriverResult;
 
@@ -20,6 +20,8 @@ use Doctrine\DBAL\Driver\Result as DriverResult;
  *
  * The Artemeon connection materialises full result sets, so the adapter
  * owns the rows up-front and replays them through the DBAL fetch API.
+ *
+ * @internal Only reachable through {@see \Artemeon\Database\Connection::createQueryBuilder()}.
  */
 final class Result implements DriverResult
 {

@@ -11,7 +11,7 @@
 
 declare(strict_types=1);
 
-namespace Artemeon\Database\Doctrine;
+namespace Artemeon\Database\Doctrine\Driver;
 
 use Artemeon\Database\Connection as ArtemeonConnection;
 use Doctrine\DBAL\Driver\Statement as DriverStatement;
@@ -26,6 +26,8 @@ use Stringable;
  * {@see execute()} time. The Artemeon driver layer only accepts positional `?`
  * placeholders, so named parameters are rejected (the DBAL Connection rewrites
  * them to positional before reaching us).
+ *
+ * @internal Only reachable through {@see ArtemeonConnection::createQueryBuilder()}.
  */
 final class Statement implements DriverStatement
 {

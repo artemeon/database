@@ -14,15 +14,17 @@ declare(strict_types=1);
 namespace Artemeon\Database\Doctrine\Driver;
 
 use Artemeon\Database\Connection as ArtemeonConnection;
-use Artemeon\Database\Doctrine\Connection as DriverConnectionAdapter;
-use Doctrine\DBAL\Driver\AbstractSQLiteDriver;
+use Artemeon\Database\Doctrine\Driver\Connection as DriverConnectionAdapter;
+use Doctrine\DBAL\Driver\AbstractMySQLDriver;
 use Doctrine\DBAL\Driver\Connection as DriverConnection;
 use SensitiveParameter;
 
 /**
- * DBAL driver façade for an Artemeon Sqlite3 driver.
+ * DBAL driver façade for an Artemeon Mysqli driver.
+ *
+ * @internal Only reachable through {@see ArtemeonConnection::createQueryBuilder()}.
  */
-final class SqliteDriver extends AbstractSQLiteDriver
+final class MysqliDriver extends AbstractMySQLDriver
 {
     public function __construct(private readonly ArtemeonConnection $connection)
     {
@@ -30,6 +32,8 @@ final class SqliteDriver extends AbstractSQLiteDriver
 
     public function connect(#[SensitiveParameter] array $params): DriverConnection
     {
-        return new DriverConnectionAdapter($this->connection, '3.0.0');
+        $version = $this->connection->fetchOne('SELECT VERSION()');
+
+        return new DriverConnectionAdapter($this->connection, is_string($version) ? $version : '8.0.0');
     }
 }

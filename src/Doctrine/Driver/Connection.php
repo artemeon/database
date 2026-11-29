@@ -11,7 +11,7 @@
 
 declare(strict_types=1);
 
-namespace Artemeon\Database\Doctrine;
+namespace Artemeon\Database\Doctrine\Driver;
 
 use Artemeon\Database\Connection as ArtemeonConnection;
 use Doctrine\DBAL\Driver\Connection as DriverConnection;
@@ -22,10 +22,12 @@ use Doctrine\DBAL\Driver\Statement as DriverStatement;
 /**
  * DBAL driver connection that delegates to an Artemeon Connection.
  *
- * Platform selection happens in the {@see Driver} subclasses; this class only
+ * Platform selection happens in the driver classes of this namespace; this class only
  * wires DBAL's per-query primitives to the matching Artemeon Connection calls.
  * The server-version string is supplied by the Driver and used by DBAL solely
  * to pick a platform variant (MySQL 8.4 vs 8.0, MariaDB 11.7 vs 10.6, etc.).
+ *
+ * @internal Only reachable through {@see ArtemeonConnection::createQueryBuilder()}.
  */
 final class Connection implements DriverConnection
 {
