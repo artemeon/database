@@ -18,13 +18,15 @@ declare(strict_types=1);
  *
  *     php examples/query_builder_sqlite.php
  *
- * Requires `doctrine/dbal:^4` to be installed (already in require-dev).
+ * Uses SQLite so it runs without a database server; the same calls work on
+ * MySQL/MariaDB and PostgreSQL connections.
  */
 
 use Artemeon\Database\Connection;
 use Artemeon\Database\ConnectionParameters;
 use Artemeon\Database\DriverFactory;
 use Artemeon\Database\Schema\DataType;
+use Doctrine\DBAL\ArrayParameterType;
 
 require __DIR__ . '/../vendor/autoload.php';
 
@@ -43,9 +45,6 @@ $connection = new Connection($params, new DriverFactory());
 
 $table = 'demo_books';
 $tableReviews = 'demo_reviews';
-
-$connection->dropTable($table);
-$connection->dropTable($tableReviews);
 
 $connection->createTable(
     $table,
@@ -148,8 +147,8 @@ $count = $connection->createQueryBuilder()
 
 printf("  Total books in table: %d\n", $count);
 
-echo "\n5) Complex WHERE with AND, OR, and IN\n";
-echo "---------------------------------------\n";
+echo "\n5) Complex WHERE with AND, OR, and IN (array parameter)\n";
+echo "-------------------------------------------------------\n";
 // Books published before 2000 OR after 2010, but only from a specific id set
 $qb = $connection->createQueryBuilder();
 $rows = $qb
@@ -161,14 +160,12 @@ $rows = $qb
                 $qb->expr()->lt('year', ':cutoff_low'),
                 $qb->expr()->gt('year', ':cutoff_high'),
             ),
-            $qb->expr()->in('id', [':b1', ':b2', ':b3']),
+            $qb->expr()->in('id', ':ids'),
         ),
     )
     ->setParameter('cutoff_low', 2000)
     ->setParameter('cutoff_high', 2010)
-    ->setParameter('b1', 'b-1')
-    ->setParameter('b2', 'b-3')
-    ->setParameter('b3', 'b-5')
+    ->setParameter('ids', ['b-1', 'b-3', 'b-5'], ArrayParameterType::STRING)
     ->orderBy('year', 'ASC')
     ->executeQuery()
     ->fetchAllAssociative();
