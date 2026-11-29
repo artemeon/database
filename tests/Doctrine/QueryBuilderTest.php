@@ -198,6 +198,28 @@ final class QueryBuilderTest extends ConnectionTestCase
         $this->assertSame([['temp_char10' => 'char10-9', 'temp_char100' => $value]], $rows);
     }
 
+    public function testBooleanParametersWithoutExplicitTypeWorkOnReadsAndWrites(): void
+    {
+        $affected = $this->getConnection()->createQueryBuilder()
+            ->update(self::TEST_TABLE_NAME)
+            ->set('temp_tinyint', '?')
+            ->where('temp_char10 = ?')
+            ->setParameter(0, false)
+            ->setParameter(1, 'char10-1')
+            ->executeStatement();
+        $this->assertSame(1, $affected);
+
+        $values = $this->getConnection()->createQueryBuilder()
+            ->select('temp_char10')
+            ->from(self::TEST_TABLE_NAME)
+            ->where('temp_tinyint = ?')
+            ->setParameter(0, false)
+            ->executeQuery()
+            ->fetchFirstColumn();
+
+        $this->assertSame(['char10-1'], $values);
+    }
+
     public function testDetectsThePlatformFromTheRealServerVersion(): void
     {
         $connection = $this->getConnection();

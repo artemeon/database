@@ -48,7 +48,8 @@ final class Statement implements DriverStatement
             );
         }
 
-        if ($type === ParameterType::BOOLEAN && is_bool($value)) {
+        // Regardless of the declared type: the read path would otherwise send false as '' (rejected by PostgreSQL).
+        if (is_bool($value)) {
             $value = (int) $value;
         }
 
