@@ -94,6 +94,32 @@ final class QueryBuilderTest extends ConnectionTestCase
         $this->assertSame(['char10-2', 'char10-4', 'char10-6'], $values);
     }
 
+    public function testUnionIsRoutedAsQuery(): void
+    {
+        $qb = $this->getConnection()->createQueryBuilder();
+        $values = $qb
+            ->union($this->getConnection()->createQueryBuilder()->select('temp_char10')->from(self::TEST_TABLE_NAME)->where("temp_char10 = 'char10-1'"))
+            ->addUnion($this->getConnection()->createQueryBuilder()->select('temp_char10')->from(self::TEST_TABLE_NAME)->where("temp_char10 = 'char10-2'"))
+            ->orderBy('temp_char10')
+            ->executeQuery()
+            ->fetchFirstColumn();
+
+        $this->assertSame(['char10-1', 'char10-2'], $values);
+    }
+
+    public function testCommonTableExpressionIsRoutedAsQuery(): void
+    {
+        $values = $this->getConnection()->createQueryBuilder()
+            ->with('low', $this->getConnection()->createQueryBuilder()->select('temp_char10', 'temp_bigint')->from(self::TEST_TABLE_NAME)->where('temp_smallint <= 1002'))
+            ->select('temp_char10')
+            ->from('low')
+            ->orderBy('temp_bigint')
+            ->executeQuery()
+            ->fetchFirstColumn();
+
+        $this->assertSame(['char10-1', 'char10-2'], $values);
+    }
+
     public function testLimitAndOffsetUseThePlatformSyntax(): void
     {
         $values = $this->getConnection()->createQueryBuilder()
