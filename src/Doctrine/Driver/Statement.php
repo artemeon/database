@@ -16,7 +16,7 @@ namespace Artemeon\Database\Doctrine\Driver;
 use Artemeon\Database\Connection as ArtemeonConnection;
 use Doctrine\DBAL\Driver\Statement as DriverStatement;
 use Doctrine\DBAL\ParameterType;
-use LogicException;
+use InvalidArgumentException;
 use Stringable;
 
 /**
@@ -31,7 +31,7 @@ use Stringable;
  */
 final class Statement implements DriverStatement
 {
-    /** @var array<int, bool|float|int|string|null> */
+    /** @var array<int, scalar|null> */
     private array $values = [];
 
     public function __construct(
@@ -43,7 +43,7 @@ final class Statement implements DriverStatement
     public function bindValue(int | string $param, mixed $value, ParameterType $type): void
     {
         if (is_string($param)) {
-            throw new LogicException(
+            throw new InvalidArgumentException(
                 'Named parameters are not supported by the Artemeon DBAL adapter; use positional placeholders.',
             );
         }
@@ -57,7 +57,7 @@ final class Statement implements DriverStatement
         }
 
         if ($value !== null && !is_scalar($value)) {
-            throw new LogicException(
+            throw new InvalidArgumentException(
                 'Unsupported parameter type: ' . get_debug_type($value),
             );
         }
@@ -76,23 +76,20 @@ final class Statement implements DriverStatement
             return new Result($rows, count($rows));
         }
 
-        $this->connection->_pQuery($this->sql, $params, array_fill(0, count($params), false));
-        $affected = $this->connection->getAffectedRowsCount();
-
-        return new Result([], $affected);
+        return new Result([], $this->connection->executeStatement($this->sql, $params));
     }
 
     /**
      * Heuristic to decide whether a SQL string returns a result set.
      *
      * This exists because Artemeon splits execution into two separate methods — fetchAllAssociative()
-     * for queries and _pQuery() for statements — so the driver adapter must route before DBAL decides
+     * for queries and executeStatement() for statements — so the driver adapter must route before DBAL decides
      * which result interface to use. A real PDO-backed driver never needs this because PDO's execute()
      * returns a unified handle that supports both fetch() and rowCount() regardless of SQL type.
      *
      * Known limitation: writable CTEs (WITH … INSERT/UPDATE/DELETE) start with WITH and are therefore
      * misclassified as queries, causing them to be routed through fetchAllAssociative() instead of
-     * _pQuery(). The proper fix is to add a unified execute-and-return-result method to the Artemeon
+     * executeStatement(). The proper fix is to add a unified execute-and-return-result method to the Artemeon
      * Connection that returns both rows and an affected-row count in one call, eliminating the need
      * for this heuristic entirely.
      */
