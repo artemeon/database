@@ -35,6 +35,11 @@ final class PostgresDriver extends AbstractPostgreSQLDriver
     #[Override]
     public function connect(#[SensitiveParameter] array $params): Connection
     {
-        return new Connection($this->connection, serverVersionQuery: 'SHOW server_version');
+        return new Connection(
+            $this->connection,
+            serverVersionQuery: 'SHOW server_version',
+            // PostgresDriver::processQuery() turns every ? into a $n placeholder.
+            characterExpressions: ['?' => 'chr(63)'],
+        );
     }
 }

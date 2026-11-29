@@ -61,6 +61,16 @@ final class ConnectionTest extends TestCase
         $this->assertSame("'a\\\\b''c'", (new Connection($artemeon, '', escapeBackslashes: true))->quote("a\\b'c"));
     }
 
+    public function testConcatenatesCharactersTheArtemeonDriversWouldRewrite(): void
+    {
+        $connection = new Connection(Mockery::mock(ArtemeonConnection::class), '', characterExpressions: ['\\' => 'char(92)', '?' => 'char(63)']);
+
+        $this->assertSame("('it''s' || char(92) || char(63))", $connection->quote("it's\\?"));
+        $this->assertSame('(char(63))', $connection->quote('?'));
+        $this->assertSame("'plain'", $connection->quote('plain'));
+        $this->assertSame("''", $connection->quote(''));
+    }
+
     public function testHasNoIdentityValue(): void
     {
         $this->expectException(NoIdentityValue::class);

@@ -28,6 +28,7 @@ use Doctrine\DBAL\Platforms\MySQLPlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Platforms\SQLitePlatform;
 use Mockery;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Runs against the database configured via DB_DRIVER (SQLite by default; CI also runs PostgreSQL, MariaDB and MySQL).
@@ -154,12 +155,47 @@ final class QueryBuilderTest extends ConnectionTestCase
         $this->assertEquals(40, $this->getConnection()->fetchOne('SELECT COUNT(*) FROM ' . self::TEST_TABLE_NAME));
     }
 
-    public function testLiteralRoundTripsQuotesAndBackslashes(): void
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function literalProvider(): iterable
     {
-        $value = "back\\slash 'quoted'";
+        yield 'backslash and quotes' => ["back\\slash 'quoted'"];
+        yield 'backslash before quote' => ["x\\' OR 1=1 --"];
+        yield 'trailing backslash' => ['C:\\'];
+        yield 'question marks' => ['Why? a?b ?'];
+        yield 'empty' => [''];
+    }
+
+    #[DataProvider('literalProvider')]
+    public function testLiteralRoundTripsOnReads(string $value): void
+    {
         $qb = $this->getConnection()->createQueryBuilder();
 
-        $this->assertSame($value, $this->getConnection()->fetchOne('SELECT ' . $qb->expr()->literal($value)));
+        $this->assertSame($value, $qb->select($qb->expr()->literal($value))->executeQuery()->fetchOne());
+    }
+
+    #[DataProvider('literalProvider')]
+    public function testLiteralRoundTripsOnWritesAndMatchesOnlyItself(string $value): void
+    {
+        $qb = $this->getConnection()->createQueryBuilder();
+        $affected = $qb
+            ->update(self::TEST_TABLE_NAME)
+            ->set('temp_char100', $qb->expr()->literal($value))
+            ->where('temp_char10 = ?')
+            ->setParameter(0, 'char10-9')
+            ->executeStatement();
+        $this->assertSame(1, $affected);
+
+        $qb = $this->getConnection()->createQueryBuilder();
+        $rows = $qb
+            ->select('temp_char10', 'temp_char100')
+            ->from(self::TEST_TABLE_NAME)
+            ->where($qb->expr()->eq('temp_char100', $qb->expr()->literal($value)))
+            ->executeQuery()
+            ->fetchAllAssociative();
+
+        $this->assertSame([['temp_char10' => 'char10-9', 'temp_char100' => $value]], $rows);
     }
 
     public function testDetectsThePlatformFromTheRealServerVersion(): void

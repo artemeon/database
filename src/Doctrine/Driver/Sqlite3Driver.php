@@ -35,6 +35,11 @@ final class Sqlite3Driver extends AbstractSQLiteDriver
     #[Override]
     public function connect(#[SensitiveParameter] array $params): Connection
     {
-        return new Connection($this->connection, serverVersionQuery: 'SELECT sqlite_version()');
+        return new Connection(
+            $this->connection,
+            serverVersionQuery: 'SELECT sqlite_version()',
+            // Sqlite3Driver rewrites \' to '' (fixQuoting) and every ? into a :param placeholder (processQuery).
+            characterExpressions: ['\\' => 'char(92)', '?' => 'char(63)'],
+        );
     }
 }

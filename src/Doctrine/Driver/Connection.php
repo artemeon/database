@@ -37,11 +37,16 @@ final class Connection implements DriverConnection
     /**
      * @param string $serverVersionQuery SQL returning the server version as a single value
      * @param bool $escapeBackslashes whether the database treats a backslash in string literals as escape character (MySQL)
+     * @param array<non-empty-string, non-empty-string> $characterExpressions characters that quote() must not emit
+     *                                                                        verbatim, mapped to an SQL expression producing them. The Artemeon drivers rewrite the SQL text without
+     *                                                                        regard for string literals (e.g. `?` becomes a placeholder), so these characters are concatenated in
+     *                                                                        (`'a' || chr(63) || 'b'`) instead of appearing inside the literal.
      */
     public function __construct(
         private readonly ArtemeonConnection $connection,
         private readonly string $serverVersionQuery,
         private readonly bool $escapeBackslashes = false,
+        private readonly array $characterExpressions = [],
     ) {
     }
 
@@ -61,6 +66,23 @@ final class Connection implements DriverConnection
             $value = str_replace('\\', '\\\\', $value);
         }
 
+        if ($this->characterExpressions === []) {
+            return self::quoteVerbatim($value);
+        }
+
+        $pattern = '/(' . implode('|', array_map(static fn (string $character): string => preg_quote($character, '/'), array_keys($this->characterExpressions))) . ')/';
+        if (preg_match($pattern, $value) !== 1) {
+            return self::quoteVerbatim($value);
+        }
+
+        $parts = preg_split($pattern, $value, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY) ?: [];
+        $sql = array_map(fn (string $part): string => $this->characterExpressions[$part] ?? self::quoteVerbatim($part), $parts);
+
+        return '(' . implode(' || ', $sql) . ')';
+    }
+
+    private static function quoteVerbatim(string $value): string
+    {
         return "'" . str_replace("'", "''", $value) . "'";
     }
 
