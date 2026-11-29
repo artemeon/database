@@ -13,21 +13,37 @@ declare(strict_types=1);
 
 namespace Artemeon\Database\Tests\Doctrine;
 
+use Artemeon\Database\Connection;
+use Artemeon\Database\ConnectionParameters;
+use Artemeon\Database\Doctrine\Driver\MysqliDriver;
+use Artemeon\Database\Doctrine\Driver\PostgresDriver;
+use Artemeon\Database\Doctrine\Driver\Sqlite3Driver;
+use Artemeon\Database\DriverFactory;
+use Artemeon\Database\DriverInterface;
+use Artemeon\Database\Exception\DriverNotFoundException;
 use Artemeon\Database\Tests\ConnectionTestCase;
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Platforms\MariaDBPlatform;
+use Doctrine\DBAL\Platforms\MySQLPlatform;
+use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
+use Doctrine\DBAL\Platforms\SQLitePlatform;
+use Mockery;
 
 /**
+ * Runs against the database configured via DB_DRIVER (SQLite by default; CI also runs PostgreSQL, MariaDB and MySQL).
+ *
  * @internal
  */
-class QueryBuilderTest extends ConnectionTestCase
+final class QueryBuilderTest extends ConnectionTestCase
 {
     public function testSelectAllReturnsSeededRows(): void
     {
-        $qb = $this->getConnection()->createQueryBuilder()
+        $rows = $this->getConnection()->createQueryBuilder()
             ->select('temp_char10')
             ->from(self::TEST_TABLE_NAME)
-            ->orderBy('temp_bigint', 'ASC');
-
-        $rows = $qb->executeQuery()->fetchAllAssociative();
+            ->orderBy('temp_bigint', 'ASC')
+            ->executeQuery()
+            ->fetchAllAssociative();
 
         $this->assertCount(50, $rows);
         $this->assertSame('char10-1', $rows[0]['temp_char10']);
@@ -36,13 +52,13 @@ class QueryBuilderTest extends ConnectionTestCase
 
     public function testSelectWithPositionalParameter(): void
     {
-        $qb = $this->getConnection()->createQueryBuilder()
+        $row = $this->getConnection()->createQueryBuilder()
             ->select('temp_int', 'temp_char10')
             ->from(self::TEST_TABLE_NAME)
             ->where('temp_char10 = ?')
-            ->setParameter(0, 'char10-3');
-
-        $row = $qb->executeQuery()->fetchAssociative();
+            ->setParameter(0, 'char10-3')
+            ->executeQuery()
+            ->fetchAssociative();
 
         $this->assertIsArray($row);
         $this->assertSame('char10-3', $row['temp_char10']);
@@ -51,35 +67,91 @@ class QueryBuilderTest extends ConnectionTestCase
 
     public function testSelectWithNamedParameterGetsRewrittenByDoctrine(): void
     {
-        $qb = $this->getConnection()->createQueryBuilder()
+        $value = $this->getConnection()->createQueryBuilder()
             ->select('temp_char20')
             ->from(self::TEST_TABLE_NAME)
             ->where('temp_char10 = :needle')
-            ->setParameter('needle', 'char10-7');
-
-        $value = $qb->executeQuery()->fetchOne();
+            ->setParameter('needle', 'char10-7')
+            ->executeQuery()
+            ->fetchOne();
 
         $this->assertSame('char20-7', $value);
     }
 
+    public function testSelectWithArrayParameterGetsExpandedByDoctrine(): void
+    {
+        $qb = $this->getConnection()->createQueryBuilder();
+        $values = $qb
+            ->select('temp_char10')
+            ->from(self::TEST_TABLE_NAME)
+            ->where($qb->expr()->in('temp_char10', ':needles'))
+            ->orderBy('temp_bigint', 'ASC')
+            ->setParameter('needles', ['char10-2', 'char10-4', 'char10-6'], ArrayParameterType::STRING)
+            ->executeQuery()
+            ->fetchFirstColumn();
+
+        $this->assertSame(['char10-2', 'char10-4', 'char10-6'], $values);
+    }
+
+    public function testLimitAndOffsetUseThePlatformSyntax(): void
+    {
+        $values = $this->getConnection()->createQueryBuilder()
+            ->select('temp_char10')
+            ->from(self::TEST_TABLE_NAME)
+            ->orderBy('temp_bigint', 'ASC')
+            ->setFirstResult(10)
+            ->setMaxResults(3)
+            ->executeQuery()
+            ->fetchFirstColumn();
+
+        $this->assertSame(['char10-11', 'char10-12', 'char10-13'], $values);
+    }
+
     public function testUpdateThroughQueryBuilderReturnsAffectedRows(): void
     {
-        $qb = $this->getConnection()->createQueryBuilder()
+        $affected = $this->getConnection()->createQueryBuilder()
             ->update(self::TEST_TABLE_NAME)
             ->set('temp_char100', '?')
             ->where('temp_char10 = ?')
             ->setParameter(0, 'updated-via-qb')
-            ->setParameter(1, 'char10-5');
-
-        $affected = $qb->executeStatement();
+            ->setParameter(1, 'char10-5')
+            ->executeStatement();
 
         $this->assertSame(1, $affected);
-
-        $check = $this->getConnection()->fetchOne(
+        $this->assertSame('updated-via-qb', $this->getConnection()->fetchOne(
             'SELECT temp_char100 FROM ' . self::TEST_TABLE_NAME . ' WHERE temp_char10 = ?',
             ['char10-5'],
-        );
-        $this->assertSame('updated-via-qb', $check);
+        ));
+    }
+
+    public function testInsertThroughQueryBuilder(): void
+    {
+        $affected = $this->getConnection()->createQueryBuilder()
+            ->insert(self::TEST_TABLE_NAME)
+            ->values(['temp_id' => ':id', 'temp_char10' => ':char10', 'temp_int' => ':int'])
+            ->setParameter('id', $this->generateSystemid())
+            ->setParameter('char10', 'inserted')
+            ->setParameter('int', 42)
+            ->executeStatement();
+
+        $this->assertSame(1, $affected);
+        $this->assertEquals(42, $this->getConnection()->fetchOne(
+            'SELECT temp_int FROM ' . self::TEST_TABLE_NAME . ' WHERE temp_char10 = ?',
+            ['inserted'],
+        ));
+    }
+
+    public function testDeleteThroughQueryBuilderReturnsAffectedRows(): void
+    {
+        $qb = $this->getConnection()->createQueryBuilder();
+        $affected = $qb
+            ->delete(self::TEST_TABLE_NAME)
+            ->where($qb->expr()->lte('temp_smallint', ':max'))
+            ->setParameter('max', 1010)
+            ->executeStatement();
+
+        $this->assertSame(10, $affected);
+        $this->assertEquals(40, $this->getConnection()->fetchOne('SELECT COUNT(*) FROM ' . self::TEST_TABLE_NAME));
     }
 
     public function testLiteralRoundTripsQuotesAndBackslashes(): void
@@ -88,5 +160,33 @@ class QueryBuilderTest extends ConnectionTestCase
         $qb = $this->getConnection()->createQueryBuilder();
 
         $this->assertSame($value, $this->getConnection()->fetchOne('SELECT ' . $qb->expr()->literal($value)));
+    }
+
+    public function testDetectsThePlatformFromTheRealServerVersion(): void
+    {
+        $connection = $this->getConnection();
+        [$driver, $expectedPlatform] = match (getenv('DB_DRIVER') ?: 'sqlite3') {
+            'mysqli' => [new MysqliDriver($connection), null],
+            'postgres' => [new PostgresDriver($connection), PostgreSQLPlatform::class],
+            default => [new Sqlite3Driver($connection), SQLitePlatform::class],
+        };
+
+        $driverConnection = $driver->connect([]);
+        $version = $driverConnection->getServerVersion();
+        $expectedPlatform ??= stripos($version, 'mariadb') !== false ? MariaDBPlatform::class : MySQLPlatform::class;
+
+        $this->assertMatchesRegularExpression('/^\d+\.\d+/', $version);
+        $this->assertInstanceOf($expectedPlatform, $driver->getDatabasePlatform($driverConnection));
+    }
+
+    public function testThrowsForDriversWithoutDbalCounterpart(): void
+    {
+        $driverFactory = Mockery::mock(DriverFactory::class);
+        $driverFactory->allows('factory')->andReturn(Mockery::mock(DriverInterface::class)->shouldIgnoreMissing());
+        $connection = new Connection(new ConnectionParameters('localhost', '', '', ':memory:', null, 'custom'), $driverFactory);
+
+        $this->expectException(DriverNotFoundException::class);
+
+        $connection->createQueryBuilder();
     }
 }
