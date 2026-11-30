@@ -70,18 +70,18 @@ class ConnectionTransactionBalanceTest extends ConnectionTestCase
         $this->assertSame(1, $this->countRows());
     }
 
-    public function testCommitWithoutOpenTransactionLogsAWarningWithTheCaller(): void
+    public function testCommitWithoutOpenTransactionLogsAnErrorWithTheCaller(): void
     {
         $this->connection->commit();
 
-        $this->assertWarningPointsTo('/^Commit without an open transaction/', __FUNCTION__);
+        $this->assertLogEntryPointsTo('error', '/^Commit without an open transaction/', __FUNCTION__);
     }
 
     public function testRollBackWithoutOpenTransactionLogsAWarningWithTheCaller(): void
     {
         $this->connection->rollBack();
 
-        $this->assertWarningPointsTo('/^Rollback without an open transaction/', __FUNCTION__);
+        $this->assertLogEntryPointsTo('warning', '/^Rollback without an open transaction/', __FUNCTION__);
     }
 
     public function testTransactionalDoesNotRollBackAfterItsOwnCommitFailed(): void
@@ -95,7 +95,7 @@ class ConnectionTransactionBalanceTest extends ConnectionTestCase
         } catch (CommitException) {
         }
 
-        $this->assertSame([], $this->getWarnings());
+        $this->assertSame([], $this->getLogEntries('warning'));
     }
 
     public function testFailingDriverRollbackOfADirtyCommitKeepsTheNextCommitIntact(): void
@@ -125,24 +125,24 @@ class ConnectionTransactionBalanceTest extends ConnectionTestCase
         $this->assertSame(1, $this->countRows());
     }
 
-    private function assertWarningPointsTo(string $messagePattern, string $caller): void
+    private function assertLogEntryPointsTo(string $level, string $messagePattern, string $caller): void
     {
-        $warnings = $this->getWarnings();
+        $entries = $this->getLogEntries($level);
 
-        $this->assertCount(1, $warnings);
-        $this->assertMatchesRegularExpression($messagePattern, $warnings[0]['message']);
-        $this->assertIsString($warnings[0]['context']['trace'] ?? null);
-        $this->assertStringContainsString($caller, $warnings[0]['context']['trace']);
+        $this->assertCount(1, $entries);
+        $this->assertMatchesRegularExpression($messagePattern, $entries[0]['message']);
+        $this->assertIsString($entries[0]['context']['trace'] ?? null);
+        $this->assertStringContainsString($caller, $entries[0]['context']['trace']);
     }
 
     /**
      * @return list<array{level: mixed, message: string, context: array<mixed>}>
      */
-    private function getWarnings(): array
+    private function getLogEntries(string $level): array
     {
         return array_values(array_filter(
             self::getLogger()->records,
-            static fn (array $record): bool => $record['level'] === 'warning',
+            static fn (array $record): bool => $record['level'] === $level,
         ));
     }
 
