@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add `Connection::createQueryBuilder()` returning a Doctrine DBAL QueryBuilder; adds `doctrine/dbal: ^4` as a dependency.
+
 # 4.0.0
 
 - Add support for PHP 8.4.

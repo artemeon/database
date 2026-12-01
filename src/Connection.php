@@ -13,6 +13,12 @@ declare(strict_types=1);
 
 namespace Artemeon\Database;
 
+use Artemeon\Database\Doctrine\Driver\MysqliDriver as DoctrineMysqliDriver;
+use Artemeon\Database\Doctrine\Driver\PostgresDriver as DoctrinePostgresDriver;
+use Artemeon\Database\Doctrine\Driver\Sqlite3Driver as DoctrineSqlite3Driver;
+use Artemeon\Database\Driver\MysqliDriver;
+use Artemeon\Database\Driver\PostgresDriver;
+use Artemeon\Database\Driver\Sqlite3Driver;
 use Artemeon\Database\Exception\AddColumnException;
 use Artemeon\Database\Exception\ChangeColumnException;
 use Artemeon\Database\Exception\CommitException;
@@ -26,6 +32,10 @@ use Artemeon\Database\Schema\Table;
 use Artemeon\Database\Schema\TableIndex;
 use BackedEnum;
 use Closure;
+use Doctrine\DBAL\Configuration as DbalConfiguration;
+use Doctrine\DBAL\Connection as DbalConnection;
+use Doctrine\DBAL\Driver as DbalDriver;
+use Doctrine\DBAL\Query\QueryBuilder;
 use Generator;
 use InvalidArgumentException;
 use Override;
@@ -72,6 +82,8 @@ class Connection implements ConnectionInterface
      * Number of queries returned from cache.
      */
     private int $numberCache = 0;
+
+    private ?DbalConnection $dbalConnection = null;
 
     /**
      * Instance of the db-driver defined in the configs.
@@ -348,6 +360,31 @@ class Connection implements ConnectionInterface
         $this->_pQuery($query, $params);
 
         return $this->dbDriver->getAffectedRowsCount();
+    }
+
+    /**
+     * Creates a Doctrine DBAL QueryBuilder that runs its queries through this connection.
+     *
+     * @throws DriverNotFoundException if the configured driver has no DBAL counterpart
+     */
+    public function createQueryBuilder(): QueryBuilder
+    {
+        $this->dbalConnection ??= new DbalConnection([], $this->createDbalDriver(), new DbalConfiguration());
+
+        return $this->dbalConnection->createQueryBuilder();
+    }
+
+    /**
+     * @throws DriverNotFoundException
+     */
+    private function createDbalDriver(): DbalDriver
+    {
+        return match (true) {
+            $this->dbDriver instanceof MysqliDriver => new DoctrineMysqliDriver($this),
+            $this->dbDriver instanceof PostgresDriver => new DoctrinePostgresDriver($this),
+            $this->dbDriver instanceof Sqlite3Driver => new DoctrineSqlite3Driver($this),
+            default => throw new DriverNotFoundException('No Doctrine DBAL driver for ' . $this->dbDriver::class),
+        };
     }
 
     /**
