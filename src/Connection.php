@@ -728,6 +728,14 @@ class Connection implements ConnectionInterface
     #[Override]
     public function commit(): void
     {
+        // Counting below zero would leave the connection without real transactions for the rest of the process,
+        // so an unbalanced call is ignored and logged with the trace of its caller.
+        if ($this->numberOfOpenTransactions === 0) {
+            $this->logger?->error('Commit without an open transaction was ignored', ['trace' => new RuntimeException()->getTraceAsString()]);
+
+            return;
+        }
+
         if (!$this->connected) {
             $this->dbconnect();
         }
@@ -739,8 +747,8 @@ class Connection implements ConnectionInterface
             if (!$this->currentTransactionIsDirty) {
                 $this->dbDriver->commit();
             } else {
-                $this->dbDriver->rollBack();
                 $this->currentTransactionIsDirty = false;
+                $this->dbDriver->rollBack();
 
                 throw new CommitException('Could not commit transaction because a rollback occurred inside a nested transaction, because of this we have have executed a rollback on the complete outer transaction which may result in data loss');
             }
@@ -767,6 +775,12 @@ class Connection implements ConnectionInterface
     #[Override]
     public function rollBack(): void
     {
+        if ($this->numberOfOpenTransactions === 0) {
+            $this->logger?->warning('Rollback without an open transaction was ignored. This is expected right after a failed commit.', ['trace' => new RuntimeException()->getTraceAsString()]);
+
+            return;
+        }
+
         if (!$this->connected) {
             $this->dbconnect();
         }
@@ -787,13 +801,13 @@ class Connection implements ConnectionInterface
 
         try {
             $callbackResult = $callback();
-
-            $this->commit();
         } catch (Throwable $exception) {
             $this->rollBack();
 
             throw $exception;
         }
+
+        $this->commit();
 
         return $callbackResult;
     }
