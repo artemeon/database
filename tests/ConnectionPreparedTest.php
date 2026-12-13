@@ -96,6 +96,14 @@ class ConnectionPreparedTest extends ConnectionTestCase
      * @throws QueryException
      * @throws ConnectionException
      */
+    public function testReportsTheDatabaseErrorOfAStatementThatCannotBePrepared(): void
+    {
+        $this->expectException(QueryException::class);
+        $this->expectExceptionMessageMatches('/agp_missing_table/');
+
+        $this->getConnection()->getPArray('SELECT * FROM agp_missing_table WHERE temp_char10 = ?', ['char10-1']);
+    }
+
     public function testFloatHandling(): void
     {
         $connection = $this->getConnection();

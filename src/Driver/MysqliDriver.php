@@ -684,16 +684,16 @@ class MysqliDriver extends DriverAbstract
 
         $this->assertConnected();
 
-        $statement = $this->linkDB->stmt_init();
-
         try {
-            if (!$statement->prepare($query)) {
-                $this->errorMessage = $statement->error;
-
-                return false;
-            }
+            $statement = $this->linkDB->prepare($query);
         } catch (mysqli_sql_exception $e) {
             $this->errorMessage = $e->getMessage();
+
+            return false;
+        }
+
+        if ($statement === false) {
+            $this->errorMessage = $this->linkDB->error;
 
             return false;
         }
