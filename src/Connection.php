@@ -254,13 +254,13 @@ class Connection implements ConnectionInterface
         $columns = [];
         $params = [];
         foreach ($values as $column => $value) {
-            $columns[] = $column . ' = ?';
+            $columns[] = $this->encloseColumnName($column) . ' = ?';
             $params[] = $value;
         }
 
         $condition = [];
         foreach ($identifier as $column => $value) {
-            $condition[] = $column . ' = ?';
+            $condition[] = $this->encloseColumnName($column) . ' = ?';
             $params[] = $value;
         }
 
@@ -285,7 +285,7 @@ class Connection implements ConnectionInterface
         $condition = [];
         $params = [];
         foreach ($identifier as $column => $value) {
-            $condition[] = $column . ' = ?';
+            $condition[] = $this->encloseColumnName($column) . ' = ?';
             $params[] = $value;
         }
 

@@ -27,6 +27,14 @@ final class MysqliDriverTest extends TestCase
         self::assertEquals('SUBSTRING("test value", 1, 1)', $mysqliDriver->getSubstringExpression('"test value"', 1, 1));
     }
 
+    public function testEnclosesColumnNamesOnlyOnce(): void
+    {
+        $driver = new MysqliDriver();
+
+        self::assertSame('`ref_system_id`', $driver->encloseColumnName('ref_system_id'));
+        self::assertSame('`ref_system_id`', $driver->encloseColumnName('`ref_system_id`'));
+    }
+
     public function testKeepsIntegerTypesDistinct(): void
     {
         $driver = new MysqliDriver();

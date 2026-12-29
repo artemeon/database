@@ -560,6 +560,11 @@ class MysqliDriver extends DriverAbstract
     #[Override]
     public function encloseColumnName(string $column): string
     {
+        // Callers may pass names they have already enclosed themselves.
+        if (str_starts_with($column, '`') && str_ends_with($column, '`')) {
+            return $column;
+        }
+
         return "`$column`";
     }
 

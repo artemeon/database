@@ -647,6 +647,35 @@ class ConnectionTest extends ConnectionTestCase
     }
 
     /**
+     * ref_system_id is a reserved word on MariaDB.
+     *
+     * @throws ConnectionException
+     * @throws QueryException
+     */
+    public function testUpdateAndDeleteWithReservedColumnName(): void
+    {
+        $connection = $this->getConnection();
+        $tableName = 'agp_test_reserved';
+        $column = $connection->encloseColumnName('ref_system_id');
+        $select = 'SELECT ' . $column . ' AS val FROM ' . $tableName . ' ORDER BY test_id';
+
+        $connection->dropTable($tableName);
+        $connection->createTable($tableName, ['test_id' => [DataType::CHAR20, false], 'ref_system_id' => [DataType::CHAR20, true]], ['test_id']);
+        $connection->multiInsert($tableName, ['test_id', 'ref_system_id'], [['a', 'old'], ['b', 'keep']]);
+
+        $this->assertSame(1, $connection->update($tableName, ['ref_system_id' => 'new'], ['ref_system_id' => 'old']));
+        $this->assertSame([['val' => 'new'], ['val' => 'keep']], $connection->getPArray($select, [], null, null, false));
+
+        // names enclosed by the caller keep working
+        $this->assertSame(1, $connection->update($tableName, [$column => 'newer'], [$column => 'new']));
+        $this->assertSame(1, $connection->delete($tableName, [$column => 'newer']));
+        $this->assertSame(1, $connection->delete($tableName, ['ref_system_id' => 'keep']));
+        $this->assertSame([], $connection->getPArray($select, [], null, null, false));
+
+        $connection->dropTable($tableName);
+    }
+
+    /**
      * This test checks whether we can use a long timestamp format in in an sql query.
      * @throws ConnectionException
      * @throws QueryException
