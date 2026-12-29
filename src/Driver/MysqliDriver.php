@@ -52,6 +52,7 @@ class MysqliDriver extends DriverAbstract
 
     /**
      * @inheritDoc
+     * @throws ConnectionException
      * @throws QueryException
      */
     #[Override]
@@ -69,13 +70,17 @@ class MysqliDriver extends DriverAbstract
         // Save connection-details
         $this->setConfig($params);
 
-        $this->linkDB = new mysqli(
-            $this->config->getHost(),
-            $this->config->getUsername(),
-            $this->config->getPassword(),
-            $this->config->getDatabase(),
-            $port,
-        );
+        try {
+            $this->linkDB = new mysqli(
+                $this->config->getHost(),
+                $this->config->getUsername(),
+                $this->config->getPassword(),
+                $this->config->getDatabase(),
+                $port,
+            );
+        } catch (mysqli_sql_exception $e) {
+            throw new ConnectionException('Error connecting to database: ' . $e->getMessage(), previous: $e);
+        }
 
         if ($this->linkDB->connect_errno !== 0) {
             throw new ConnectionException('Error connecting to database: ' . $this->linkDB->connect_error);

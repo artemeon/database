@@ -6,8 +6,10 @@ namespace Artemeon\Database\Tests\Driver;
 
 use Artemeon\Database\ConnectionParameters;
 use Artemeon\Database\Driver\MysqliDriver;
+use Artemeon\Database\Exception\ConnectionException;
 use Artemeon\Database\Schema\DataType;
 use Mockery;
+use mysqli_sql_exception;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
@@ -33,6 +35,20 @@ final class MysqliDriverTest extends TestCase
 
         self::assertSame('`ref_system_id`', $driver->encloseColumnName('ref_system_id'));
         self::assertSame('`ref_system_id`', $driver->encloseColumnName('`ref_system_id`'));
+    }
+
+    public function testWrapsFailedConnectInConnectionException(): void
+    {
+        // Nothing listens on port 1, so no database server is needed.
+        $params = new ConnectionParameters('127.0.0.1', 'test', 'test', 'test', 1, 'mysqli');
+
+        try {
+            (new MysqliDriver())->dbconnect($params);
+            self::fail('Expected a ConnectionException.');
+        } catch (ConnectionException $e) {
+            self::assertStringStartsWith('Error connecting to database: ', $e->getMessage());
+            self::assertInstanceOf(mysqli_sql_exception::class, $e->getPrevious());
+        }
     }
 
     public function testKeepsIntegerTypesDistinct(): void
